@@ -1,0 +1,4 @@
+# 复制为 .npmrc 后生效（.npmrc 不入版本库）。
+#
+# 把 npm 缓存放到项目内，避免占用系统盘。路径按需修改。
+cache=.toolchain/npm-cache

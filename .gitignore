@@ -15,6 +15,9 @@
 # 运行时数据（便携模式落在 exe 旁的 data/）
 /data/
 
+# 本机 npm 配置（含本地绝对路径），模板见 .npmrc.example
+/.npmrc
+
 # 发布归档：产物体积大，默认不进版本库。
 # 若要随仓库分发二进制，删掉下面这段。
 /releases/*/*/linker.exe
