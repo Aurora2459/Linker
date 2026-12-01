@@ -3,6 +3,10 @@
 //! 生命周期（BEHAVIOR §6）：窗口存在即服务存在；关窗即完全退出，
 //! 不隐藏到托盘、不常驻后台。退出前若有未保存编辑会先确认。
 
+// GUI 程序不分配控制台窗口。缺少这行时 Windows 会先开一个黑色 conhost 窗口，
+// 对有桌面控制窗应用来说纯属噪音（docs/UI.md §5）。
+#![windows_subsystem = "windows"]
+
 
 
 use linker::api::{security::Auth, AppState};

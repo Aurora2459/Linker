@@ -127,6 +127,61 @@ pub struct TagCount {
     pub count: i64,
 }
 
+/// 关系网络图中一条边的原始数据（不含展示用名称）。
+#[derive(Debug, Clone)]
+pub struct GraphEdge {
+    pub id: String,
+    pub source_asset_id: String,
+    pub source_version_id: Option<String>,
+    pub target_asset_id: String,
+    pub target_version_id: Option<String>,
+    pub label: Option<String>,
+    pub origin: String,
+}
+
+/// 图中的一个节点（一个文件）。版本是节点的属性而非独立节点：
+/// 关系可以指向某个具体版本，但可视化时仍是"这个文件"。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNode {
+    pub id: String,
+    pub name: String,
+    pub rel_path: String,
+    pub kind: String,
+    pub versioned: bool,
+    /// 该文件的版本列表（含 id 与显示名），供节点上选择版本。
+    pub versions: Vec<GraphVersion>,
+    pub tags: Vec<String>,
+    /// 入边 + 出边总数，用于按连接度调整节点大小。
+    pub degree: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphVersion {
+    pub id: String,
+    pub display_name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphEdgeDto {
+    pub id: String,
+    pub source_asset_id: String,
+    pub source_version_id: Option<String>,
+    pub target_asset_id: String,
+    pub target_version_id: Option<String>,
+    pub label: Option<String>,
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphView {
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdgeDto>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Endpoint {

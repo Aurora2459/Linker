@@ -149,6 +149,39 @@ export interface BatchTagsBody {
 }
 
 /** API.md §4 Relation endpoint */
+/** §11b 关系网络图：节点是一个文件，版本是它的属性。 */
+export interface GraphVersionRef {
+  id: string
+  displayName: string
+}
+
+export interface GraphNode {
+  id: string
+  name: string
+  relPath: string
+  kind: AssetKind
+  versioned: boolean
+  versions: GraphVersionRef[]
+  tags: string[]
+  /** 入边 + 出边总数，用于按连接度调整节点大小。 */
+  degree: number
+}
+
+export interface GraphEdge {
+  id: string
+  sourceAssetId: string
+  sourceVersionId: string | null
+  targetAssetId: string
+  targetVersionId: string | null
+  label: string | null
+  origin: RelationOrigin
+}
+
+export interface GraphView {
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+}
+
 export interface RelationEndpoint {
   assetId: string
   assetName: string

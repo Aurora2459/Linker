@@ -15,6 +15,8 @@ import StatusBar from './StatusBar.vue'
 import ModalHost from './ModalHost.vue'
 import ContextMenu from './ContextMenu.vue'
 import SearchPalette from './SearchPalette.vue'
+import ConnectionNotice from './ConnectionNotice.vue'
+import GraphView from './GraphView.vue'
 import { activateEntry, focusAsset, refreshDirectory } from './actions'
 import * as api from '@/api/client'
 import { openDialog } from './dialogState'
@@ -41,6 +43,7 @@ import {
 import { cycleTheme, resolvedTheme, themeChoice } from '@/stores/theme'
 import { loadTags } from '@/stores/tags'
 import { reportError, toastInfo, toastOk, toastWarn } from '@/stores/toast'
+import { startConnectionWatch, stopConnectionWatch } from '@/stores/connection'
 import zhCN from '@/locales/zh-CN'
 import { dirname } from '@/utils/path'
 import type { Entry } from '@/api/types'
@@ -61,11 +64,11 @@ const {
  * and paste delegates to `/api/fs/move` so the cross-volume copy→verify→delete
  * sequence and the same-name 409 rule stay enforced in exactly one place.
  *
- * Copy is deliberately absent: the API has no copy endpoint yet, and faking one
- * by downloading then re-importing would duplicate file bytes through the
- * browser. It gets added when the backend grows `/api/fs/copy`.
+ * Copy goes through `/api/fs/copy`: the server copies bytes and registers the
+ * duplicate as a NEW identity, so a copied file never inherits the original's
+ * history, tags or relations (identity rules forbid merging by content).
  */
-type ClipMode = 'cut'
+type ClipMode = 'cut' | 'copy'
 const clipboard = ref<{ mode: ClipMode; paths: string[] } | null>(null)
 
 /** Paths the clipboard should act on: the selection, or the focused row. */
@@ -82,6 +85,13 @@ function cutSelection(): void {
   toastInfo(zhCN.toast.cutReady.replace('{n}', String(paths.length)))
 }
 
+function copySelection(): void {
+  const paths = clipTargets()
+  if (paths.length === 0) return
+  clipboard.value = { mode: 'copy', paths }
+  toastInfo(zhCN.toast.copyReady.replace('{n}', String(paths.length)))
+}
+
 async function pasteInto(destDir: string): Promise<void> {
   const clip = clipboard.value
   if (!clip || clip.paths.length === 0) return
@@ -95,11 +105,13 @@ async function pasteInto(destDir: string): Promise<void> {
     return
   }
 
-  let moved = 0
+  const isCut = clip.mode === 'cut'
+  let done = 0
   for (const path of clip.paths) {
     try {
-      await api.movePath(path, destDir)
-      moved += 1
+      if (isCut) await api.movePath(path, destDir)
+      else await api.copyPath(path, destDir)
+      done += 1
     } catch (cause) {
       // A 409 on one item must not abort the rest, and must never be silent.
       reportError(cause)
@@ -107,14 +119,18 @@ async function pasteInto(destDir: string): Promise<void> {
     }
   }
 
-  if (moved > 0) {
-    toastOk(zhCN.toast.moved.replace('{n}', String(moved)))
+  if (done > 0) {
+    const template = isCut ? zhCN.toast.moved : zhCN.toast.copied
+    toastOk(template.replace('{n}', String(done)))
     await refreshDirectory()
     // Keep the clipboard when only part of the batch landed, so the user can
     // retry the remainder after resolving the conflict.
-    if (moved === clip.paths.length) clipboard.value = null
+    if (done === clip.paths.length) clipboard.value = null
   }
 }
+
+/** 关系图是否占据中间区域；打开时不显示标签页内容。 */
+const graphOpen = ref(false)
 
 const dragging = ref<'left' | 'right' | null>(null)
 
@@ -219,6 +235,11 @@ function onKeydown(event: KeyboardEvent): void {
   if (mod && event.key.toLowerCase() === 'x') {
     event.preventDefault()
     cutSelection()
+    return
+  }
+  if (mod && event.key.toLowerCase() === 'c') {
+    event.preventDefault()
+    copySelection()
     return
   }
   if (mod && event.key.toLowerCase() === 'v') {
@@ -335,12 +356,14 @@ function onRefreshDir(): void {
   refreshDirectory()
 }
 
-/** Context-menu entry point for cut, sharing the one clipboard. */
+/** Context-menu entry point for cut/copy, sharing the one clipboard. */
 function onClip(event: Event): void {
   const detail = (event as CustomEvent<{ op: string; paths: string[] }>).detail
-  if (!detail || detail.op !== 'cut' || detail.paths.length === 0) return
-  clipboard.value = { mode: 'cut', paths: detail.paths }
-  toastInfo(zhCN.toast.cutReady.replace('{n}', String(detail.paths.length)))
+  if (!detail || detail.paths.length === 0) return
+  const op = detail.op === 'copy' ? 'copy' : 'cut'
+  clipboard.value = { mode: op, paths: detail.paths }
+  const template = op === 'copy' ? zhCN.toast.copyReady : zhCN.toast.cutReady
+  toastInfo(template.replace('{n}', String(detail.paths.length)))
 }
 
 function onPaste(event: Event): void {
@@ -355,6 +378,7 @@ onMounted(() => {
   window.addEventListener('linker:refresh-dir', onRefreshDir)
   window.addEventListener('linker:clip', onClip)
   window.addEventListener('linker:paste', onPaste)
+  startConnectionWatch()
   void loadTags()
 })
 
@@ -365,6 +389,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('linker:refresh-dir', onRefreshDir)
   window.removeEventListener('linker:clip', onClip)
   window.removeEventListener('linker:paste', onPaste)
+  stopConnectionWatch()
 })
 </script>
 
@@ -399,6 +424,14 @@ onBeforeUnmount(() => {
       <button class="icon-btn" :title="`${zhCN.app.theme}：${themeLabel}`" @click="cycleTheme">
         {{ themeGlyph }}
       </button>
+      <button
+        class="icon-btn"
+        :class="{ 'is-active': graphOpen }"
+        :title="zhCN.graph.open"
+        @click="graphOpen = !graphOpen"
+      >
+        ⬡
+      </button>
       <button class="icon-btn" :title="zhCN.app.settings" @click="openDialog('settings', null)">
         ⚙
       </button>
@@ -425,13 +458,16 @@ onBeforeUnmount(() => {
       <main class="col-center">
         <TabBar @activate="handleActivate" />
         <div class="center-body">
-          <BrowserPane v-show="isBrowserActive" @activate="handleActivate" />
-          <PreviewSurface
-            v-for="tab in tabs"
-            v-show="tab.id === activeId"
-            :key="tab.id"
-            :tab="tab"
-          />
+          <GraphView v-if="graphOpen" />
+          <template v-else>
+            <BrowserPane v-show="isBrowserActive" @activate="handleActivate" />
+            <PreviewSurface
+              v-for="tab in tabs"
+              v-show="tab.id === activeId"
+              :key="tab.id"
+              :tab="tab"
+            />
+          </template>
         </div>
       </main>
 
@@ -447,6 +483,8 @@ onBeforeUnmount(() => {
     </div>
 
     <StatusBar />
+
+    <ConnectionNotice />
 
     <ContextMenu />
     <SearchPalette />

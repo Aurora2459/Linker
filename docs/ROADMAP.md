@@ -18,7 +18,7 @@ MVP 通过验收并由设计者实际使用确认后，按以下顺序推进。*
 | 顺序 | 项 | 说明 |
 |---|---|---|
 | 1 | **P1-01 浏览器扩展与外部资产导入** | 从 ChatGPT 等网页直接交付文件给 Linker。详见 [P1-01-BROWSER-EXTENSION](P1-01-BROWSER-EXTENSION.md)。设计者已将此项定为 MVP 后最高优先级 |
-| 2 | **N-01 关系网络图（GRAPH-01 细化）** | 类 Obsidian 的可视化连接图，节点按缩放级别显示缩略图，可选版本。见 [FEEDBACK](FEEDBACK.md) §C |
+| 2 | **N-01 关系网络图（GRAPH-01 细化）** ✅ **已完成**（alpha.8） | 力导向布局、缩略图随缩放显隐、右键节点选版本、只显示有关系文件的 `GET /api/graph`。见 [FEEDBACK](FEEDBACK.md) §C |
 | 3 | CMP-01 图像并排比较 / 文本 Diff | 原 P1 |
 | 4 | UX-01 收藏、批量操作、增强预览 + [FEEDBACK](FEEDBACK.md) §A 的小型改进 | 原 P1，含标签凸显、快捷键、目录选择器、批量操作、标签颜色 |
 | 5 | 其余 P2 | — |

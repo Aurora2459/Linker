@@ -119,6 +119,13 @@ const items = computed<MenuItem[]>(() => {
             new CustomEvent('linker:clip', { detail: { op: 'cut', paths: targets.value.map((i) => i.relPath) } }),
           ),
       },
+      {
+        label: zhCN.menu.copy,
+        action: () =>
+          window.dispatchEvent(
+            new CustomEvent('linker:clip', { detail: { op: 'copy', paths: targets.value.map((i) => i.relPath) } }),
+          ),
+      },
       { label: zhCN.menu.reveal, action: () => void reveal() },
       { label: zhCN.menu.copyPath, action: () => void copyPath(), dividerBefore: true },
       {

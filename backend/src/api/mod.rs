@@ -75,6 +75,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/fs/mkdir", post(handlers::fs_mkdir))
         .route("/api/fs/rename", post(handlers::fs_rename))
         .route("/api/fs/move", post(handlers::fs_move))
+        .route("/api/fs/copy", post(handlers::fs_copy))
         .route("/api/fs/delete", post(handlers::fs_delete))
         .route("/api/fs/import", post(handlers::fs_import))
         .route("/api/fs/open-external", post(handlers::fs_open_external))
@@ -107,6 +108,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/relation/:id", patch(handlers::relation_patch))
         .route("/api/relation/:id", delete(handlers::relation_delete))
         .route("/api/relation/for", get(handlers::relation_for))
+        .route("/api/graph", get(handlers::graph))
         // 标签
         .route("/api/tags", get(handlers::tags_list))
         .route("/api/tags", post(handlers::tag_create))

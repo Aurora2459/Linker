@@ -21,6 +21,7 @@ import type {
   EditSession,
   EditSessionInfo,
   Entry,
+  GraphView,
   HealthInfo,
   ImportConflictBody,
   InlineRef,
@@ -273,6 +274,11 @@ export function movePath(path: string, destDir: string): Promise<void> {
   return request<void>('fs/move', { method: 'POST', json: { path, destDir } })
 }
 
+/** 复制到目标目录。源不动；副本以新身份登记，不继承历史。 */
+export function copyPath(path: string, destDir: string): Promise<void> {
+  return request<void>('fs/copy', { method: 'POST', json: { path, destDir } })
+}
+
 export function deletePaths(paths: string[], toTrash: boolean): Promise<void> {
   return request<void>('fs/delete', { method: 'POST', json: { paths, toTrash } })
 }
@@ -378,6 +384,11 @@ export function updateRelation(id: string, body: UpdateRelationBody): Promise<Re
 
 export function deleteRelation(id: string): Promise<void> {
   return request<void>(`relation/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** 整图：所有有关系的节点与边，一次取回。 */
+export function getGraph(signal?: AbortSignal): Promise<GraphView> {
+  return request<GraphView>('graph', { signal })
 }
 
 export function getRelations(

@@ -11,6 +11,7 @@ const rows: Array<{ keys: string; label: string }> = [
   { keys: 'F2', label: zhCN.keyboard.renameItem },
   { keys: 'Delete', label: zhCN.keyboard.deleteItem },
   { keys: 'Ctrl / Cmd + X', label: zhCN.keyboard.cutItem },
+  { keys: 'Ctrl / Cmd + C', label: zhCN.keyboard.copyItem },
   { keys: 'Ctrl / Cmd + V', label: zhCN.keyboard.pasteItem },
   { keys: 'Ctrl / Cmd + S', label: zhCN.keyboard.saveFile },
   { keys: 'Esc', label: zhCN.keyboard.closeDialog },

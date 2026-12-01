@@ -680,6 +680,30 @@ impl Db {
         })
     }
 
+    /// 项目内全部关系边，供关系网络图一次性取数（避免按节点 N+1 请求）。
+    ///
+    /// 不返回 DTO：图只需要端点 id、方向与来源，省去逐条解析资产/版本名的开销。
+    pub fn all_relation_edges(&self) -> Result<Vec<GraphEdge>> {
+        let conn = self.lock();
+        let mut st = conn.prepare(
+            "SELECT id, source_asset_id, source_version_id, target_asset_id,
+                    target_version_id, label, origin
+             FROM relation ORDER BY created_at",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok(GraphEdge {
+                id: r.get(0)?,
+                source_asset_id: r.get(1)?,
+                source_version_id: r.get(2)?,
+                target_asset_id: r.get(3)?,
+                target_version_id: r.get(4)?,
+                label: r.get(5)?,
+                origin: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// 某资产/版本的关系（出/入）。文件级查询会包含其所有版本的关系。
     pub fn relations_for(&self, asset_id: &str, version_id: Option<&str>) -> Result<RelationsView> {
         let conn = self.lock();

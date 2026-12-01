@@ -114,6 +114,10 @@ pub async fn project_open(
         move || p.info()
     })
     .await?;
+    // 记录到最近项目；写失败只影响便利性，不该让已经成功的打开操作失败。
+    if let Err(e) = crate::config::remember_project(&info.root, &info.name) {
+        tracing::warn!(error = %e, "记录最近项目失败");
+    }
     st.set_project(Some(p));
     Ok(Json(info))
 }
@@ -695,6 +699,86 @@ pub async fn fs_move(
     })
     .await
     .map(Json)
+}
+
+/// 复制文件或目录到目标目录。
+///
+/// 与移动的关键差别：源不动，副本以**新身份**登记——身份规则禁止按内容
+/// 自动合并（BEHAVIOR §1），所以副本不会继承源的历史版本、标签或关联。
+/// 目标已存在同名项时返回 409，绝不静默覆盖。
+pub async fn fs_copy(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<MoveReq>,
+) -> Result<Json<serde_json::Value>> {
+    let p = st.project()?;
+    blocking(move || {
+        p.assert_writable()?;
+        let rel = ProjectRoot::normalize_rel(&req.path)?;
+        let dest_dir = ProjectRoot::normalize_rel(&req.dest_dir)?;
+        if rel.is_empty() {
+            return Err(AppError::bad("不能复制项目根"));
+        }
+        let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+        let new_rel = if dest_dir.is_empty() {
+            name
+        } else {
+            format!("{dest_dir}/{name}")
+        };
+        if new_rel == rel {
+            return Err(AppError::bad("源与目标相同，无需复制"));
+        }
+        let src = p.root.resolve(&rel, true)?;
+        let dst = p.root.resolve(&new_rel, false)?;
+        if dst.exists() {
+            return Err(AppError::conflict("目标目录已有同名项，未执行复制"));
+        }
+
+        let md = std::fs::metadata(&src)?;
+        if md.is_dir() {
+            copy_tree(&src, &dst)?;
+        } else {
+            std::fs::copy(&src, &dst)?;
+            // 校验字节一致，避免半截副本进入元数据
+            let a = ObjectStore::hash_file(&src)?.0;
+            let b = ObjectStore::hash_file(&dst)?.0;
+            if a != b {
+                let _ = std::fs::remove_file(&dst);
+                return Err(AppError::internal("复制校验失败，未写入记录"));
+            }
+        }
+
+        // 副本是独立的新文件：逐个登记身份（不搬用源的历史与关系）。
+        let mut added = 0usize;
+        let scanned = p.scan_files()?;
+        let prefix = format!("{new_rel}/");
+        for f in &scanned {
+            let in_new_tree = f.rel_path == new_rel || f.rel_path.starts_with(&prefix);
+            if in_new_tree && p.db.find_asset_by_path(&f.rel_path)?.is_none() {
+                p.register_file(&f.rel_path)?;
+                added += 1;
+            }
+        }
+        tracing::info!(from = %rel, to = %new_rel, added, "复制完成");
+        Ok(serde_json::json!({ "path": new_rel, "registered": added }))
+    })
+    .await
+    .map(Json)
+}
+
+/// 递归复制目录。目标必须不存在，避免与已有内容混合。
+fn copy_tree(src: &std::path::Path, dst: &std::path::Path) -> Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&from, &to)?;
+        } else {
+            std::fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
 }
 
 pub async fn fs_delete(
@@ -1440,6 +1524,72 @@ pub async fn relation_for(
     let version_id = q.get("versionId").cloned().filter(|s| !s.is_empty());
     Ok(Json(blocking(move || {
         p.db.relations_for(&asset_id, version_id.as_deref())
+    })
+    .await?))
+}
+
+/// 整图数据：所有节点与所有边，供关系网络图一次拉取。
+///
+/// 只含有关系的文件——孤立文件不进图，否则几千个文件的目录会糊成一片，
+/// 恰恰看不出"关联"这件事。
+pub async fn graph(State(st): State<Arc<AppState>>) -> Result<Json<GraphView>> {
+    let p = st.project()?;
+    Ok(Json(blocking(move || {
+        let edges = p.db.all_relation_edges()?;
+        let mut degree: HashMap<String, usize> = HashMap::new();
+        for e in &edges {
+            *degree.entry(e.source_asset_id.clone()).or_default() += 1;
+            *degree.entry(e.target_asset_id.clone()).or_default() += 1;
+        }
+        let tags = p.db.tags_map()?;
+        let mut nodes = Vec::new();
+        for asset_id in degree.keys() {
+            let Ok(row) = p.db.get_asset(asset_id) else {
+                continue;
+            };
+            let versions = p
+                .db
+                .list_versions(asset_id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|v| GraphVersion {
+                    id: v.id,
+                    display_name: v.display_name,
+                })
+                .collect();
+            nodes.push(GraphNode {
+                id: row.id.clone(),
+                name: row
+                    .rel_path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&row.rel_path)
+                    .to_string(),
+                kind: classify(
+                    row.rel_path.rsplit('/').next().unwrap_or(&row.rel_path),
+                    mime_of(&row.rel_path).as_deref(),
+                )
+                .to_string(),
+                rel_path: row.rel_path.clone(),
+                versioned: row.versioned,
+                versions,
+                tags: tags.get(&row.id).cloned().unwrap_or_default(),
+                degree: *degree.get(&row.id).unwrap_or(&0),
+            });
+        }
+        let edges = edges
+            .into_iter()
+            .map(|e| GraphEdgeDto {
+                id: e.id,
+                source_asset_id: e.source_asset_id,
+                source_version_id: e.source_version_id,
+                target_asset_id: e.target_asset_id,
+                target_version_id: e.target_version_id,
+                label: e.label,
+                origin: e.origin,
+            })
+            .collect();
+        Ok(GraphView { nodes, edges })
     })
     .await?))
 }

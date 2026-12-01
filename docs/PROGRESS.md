@@ -118,7 +118,7 @@ bash scripts/build.sh  → release exe 7.7 MB
 
 | 渠道 | 当前版本 |
 |---|---|
-| alpha | `v0.1.0-alpha.7`（2026-11-27，修复新文件无法打开／右栏空白） |
+| alpha | `v0.1.0-alpha.8`（2026-12-01，黑框/最近项目修复、断开提示、复制、关系网络图） |
 | beta | 无 |
 | release | 无 |
 
