@@ -1,0 +1,170 @@
+/*
+ * Design tokens: one place for colour, spacing, radius, and typography.
+ * Light and dark are both first-class; the active theme is set on <html data-theme>.
+ */
+
+:root {
+  /* Typography — system stack only, no remote fonts. */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'Noto Sans CJK SC', 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Consolas', 'SFMono-Regular', 'Menlo', 'Liberation Mono',
+    monospace;
+  --font-serif: Georgia, 'Songti SC', 'SimSun', serif;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 16px;
+  --fs-2xl: 20px;
+  --fs-3xl: 26px;
+
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+  --lh-relaxed: 1.75;
+
+  /* Spacing scale */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 20px;
+  --sp-8: 24px;
+  --sp-9: 32px;
+  --sp-10: 40px;
+
+  /* Radii */
+  --r-sm: 3px;
+  --r-md: 5px;
+  --r-lg: 8px;
+  --r-xl: 12px;
+  --r-pill: 999px;
+
+  /* Layout */
+  --topbar-h: 44px;
+  --tabbar-h: 36px;
+  --toolbar-h: 36px;
+  --tree-w: 236px;
+  --detail-w: 340px;
+  --resizer-w: 5px;
+
+  --z-dropdown: 40;
+  --z-context: 60;
+  --z-modal: 80;
+  --z-toast: 100;
+
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur: 120ms;
+}
+
+/* ---------------- Dark (default) ---------------- */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-app: #17181a;
+  --bg-panel: #1e1f22;
+  --bg-panel-2: #24262a;
+  --bg-raised: #2a2c31;
+  --bg-hover: #2c2f34;
+  --bg-active: #33373d;
+  --bg-selected: #2e3b4d;
+  --bg-selected-hover: #35445a;
+  --bg-input: #1a1b1e;
+  --bg-overlay: rgba(0, 0, 0, 0.55);
+  --bg-skeleton: #2a2c31;
+  --bg-skeleton-shine: #34373d;
+  --bg-code: #1a1b1e;
+  --bg-badge: #2f3237;
+  --bg-banner: #2d2a1f;
+
+  --fg: #d7d9dd;
+  --fg-strong: #f0f2f5;
+  --fg-muted: #8d939c;
+  --fg-faint: #676d76;
+  --fg-inverse: #16171a;
+  --fg-link: #6ea8fe;
+
+  --border: #2e3136;
+  --border-strong: #3a3d44;
+  --border-subtle: #26282c;
+
+  --accent: #5b9dff;
+  --accent-hover: #7cb0ff;
+  --accent-fg: #0e1116;
+  --accent-soft: rgba(91, 157, 255, 0.16);
+
+  --ok: #4fbf7f;
+  --ok-soft: rgba(79, 191, 127, 0.14);
+  --warn: #e0a33e;
+  --warn-soft: rgba(224, 163, 62, 0.15);
+  --danger: #e5676b;
+  --danger-soft: rgba(229, 103, 107, 0.15);
+  --info: #63b3ed;
+  --info-soft: rgba(99, 179, 237, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55);
+
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent);
+  --scroll-thumb: #3c4046;
+  --scroll-thumb-hover: #4b5057;
+}
+
+/* ---------------- Light ---------------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-app: #fbfbfa;
+  --bg-panel: #ffffff;
+  --bg-panel-2: #f6f6f5;
+  --bg-raised: #ffffff;
+  --bg-hover: #f0f0ef;
+  --bg-active: #e7e7e5;
+  --bg-selected: #e2ecfb;
+  --bg-selected-hover: #d6e4f8;
+  --bg-input: #ffffff;
+  --bg-overlay: rgba(30, 32, 36, 0.32);
+  --bg-skeleton: #ececeb;
+  --bg-skeleton-shine: #f5f5f4;
+  --bg-code: #f7f7f6;
+  --bg-badge: #ececeb;
+  --bg-banner: #fdf6e3;
+
+  --fg: #33373d;
+  --fg-strong: #17181a;
+  --fg-muted: #6b7178;
+  --fg-faint: #9096a0;
+  --fg-inverse: #ffffff;
+  --fg-link: #1a6fd4;
+
+  --border: #e2e2e0;
+  --border-strong: #cfcfcd;
+  --border-subtle: #eeeeec;
+
+  --accent: #2f6fd0;
+  --accent-hover: #2559ab;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(47, 111, 208, 0.1);
+
+  --ok: #2f9e5f;
+  --ok-soft: rgba(47, 158, 95, 0.1);
+  --warn: #b8791a;
+  --warn-soft: rgba(184, 121, 26, 0.12);
+  --danger: #c93a3f;
+  --danger-soft: rgba(201, 58, 63, 0.1);
+  --info: #1f7bb8;
+  --info-soft: rgba(31, 123, 184, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(20, 22, 26, 0.06);
+  --shadow-md: 0 4px 14px rgba(20, 22, 26, 0.1);
+  --shadow-lg: 0 12px 40px rgba(20, 22, 26, 0.16);
+
+  --focus-ring: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent);
+  --scroll-thumb: #d3d3d1;
+  --scroll-thumb-hover: #bcbcba;
+}
