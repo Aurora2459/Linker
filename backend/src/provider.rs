@@ -100,11 +100,7 @@ impl ProjectProvider for NativeProvider {
         // 尽量定位到文件本身；失败时打开父目录
         #[cfg(windows)]
         {
-            let arg = if path.is_dir() {
-                path.to_path_buf()
-            } else {
-                path.to_path_buf()
-            };
+            let arg = path.to_path_buf();
             let target = if arg.is_dir() {
                 arg
             } else {

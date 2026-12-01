@@ -5,6 +5,20 @@ use crate::meta::db::Db;
 use crate::model::*;
 use rusqlite::{params, OptionalExtension, Row};
 
+/// 关系查询的原始行：id, src_asset, src_version, tgt_asset, tgt_version,
+/// label, description, origin, created_at。抽成别名以免每处重复九个字段。
+type RawRelationRow = (
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    String,
+    i64,
+);
+
 #[derive(Debug, Clone)]
 pub struct AssetRow {
     pub id: String,
@@ -681,7 +695,7 @@ impl Db {
                     label, description, origin, created_at FROM relation WHERE {sql_where}
              ORDER BY created_at DESC"
         ))?;
-        let raw_out: Vec<(String, String, Option<String>, String, Option<String>, Option<String>, Option<String>, String, i64)> =
+        let raw_out: Vec<RawRelationRow> =
             st.query_map(rusqlite::params_from_iter(args.iter()), |r| {
                 Ok((
                     r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
@@ -702,7 +716,7 @@ impl Db {
                     label, description, origin, created_at FROM relation WHERE {sql_where2}
              ORDER BY created_at DESC"
         ))?;
-        let raw_in: Vec<(String, String, Option<String>, String, Option<String>, Option<String>, Option<String>, String, i64)> =
+        let raw_in: Vec<RawRelationRow> =
             st2.query_map(rusqlite::params_from_iter(args2.iter()), |r| {
                 Ok((
                     r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
@@ -714,7 +728,7 @@ impl Db {
         drop(st2);
         drop(conn);
 
-        let build = |raw: Vec<(String, String, Option<String>, String, Option<String>, Option<String>, Option<String>, String, i64)>| -> Result<Vec<RelationDto>> {
+        let build = |raw: Vec<RawRelationRow>| -> Result<Vec<RelationDto>> {
             let mut out = Vec::new();
             for (id, sa, sv, ta, tv, label, desc, origin, created) in raw {
                 out.push(RelationDto {

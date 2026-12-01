@@ -164,11 +164,8 @@ fn try_parse_link(c: &[char], open_br: usize, is_image: bool) -> Option<(usize, 
         ),
         None => (None, None, None),
     };
-    let display = if is_image && !text.is_empty() {
-        text.clone()
-    } else {
-        text.clone()
-    };
+    // 两个分支曾经不同（图片与链接的显示文本处理不一样），合并后只剩同一个结果。
+    let display = text.clone();
     Some((
         end,
         InlineLink {

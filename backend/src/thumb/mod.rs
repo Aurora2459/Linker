@@ -403,6 +403,12 @@ mod tests {
     use super::*;
     use image::{ImageFormat, Rgb, Rgba};
 
+    /// 测试辅助：把文件 mtime 设为指定时刻（无需外部 crate）。
+    fn set_mtime(path: &Path, t: std::time::SystemTime) {
+        let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_modified(t).unwrap();
+    }
+
     fn cache() -> (tempfile::TempDir, ThumbCache) {
         let td = tempfile::tempdir().unwrap();
         let c = ThumbCache::new(&td.path().join(".linker")).unwrap();
@@ -718,12 +724,4 @@ mod tests {
         assert_eq!(c.prune_to(total, 1 << 20).unwrap(), 0);
         assert!(p.exists());
     }
-}
-
-/// 测试辅助：把文件 mtime 设为指定时刻（无需外部 crate）。
-#[cfg(test)]
-fn set_mtime(path: &Path, t: std::time::SystemTime) {
-    // 24 小时后作为参照点，用相对偏移写入 atime/mtime。
-    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.set_modified(t).unwrap();
 }

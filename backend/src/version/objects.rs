@@ -3,9 +3,10 @@
 //! 发布顺序（见 docs/DATA_FORMAT.md §4）：
 //!   1. 流式复制 → tmp/<uuid>.part，同时算 BLAKE3 + size
 //!   2. 校验源稳定性（复制前后 size+mtime 不变）
-//!   3. fsync 后原子 rename 到 objects/<h2>/<hash>
+//!   3. fsync 后原子 rename 到 `objects/<h2>/<hash>`
 //!   4. 事务内写 object + version + asset.baseline
-//! ⇒ 已发布版本永不指向不存在的对象。
+//!
+//!   ⇒ 已发布版本永不指向不存在的对象。
 
 use crate::error::{AppError, Result};
 use std::fs::File;

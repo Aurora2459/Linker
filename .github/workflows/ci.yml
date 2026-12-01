@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # MSYS2 镜像里已有，这里只确保 gcc 在 PATH 上供 rsqlite 的 cc 使用。
       - name: 准备 MinGW 工具链
@@ -51,7 +51,7 @@ jobs:
           workspaces: backend
 
       - name: 安装 Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: npm
@@ -80,7 +80,6 @@ jobs:
         working-directory: backend
         run: cargo test --locked --target x86_64-pc-windows-gnu
 
-      - name: Clippy（不阻断，只暴露问题）
+      - name: Clippy
         working-directory: backend
-        continue-on-error: true
-        run: cargo clippy --locked --target x86_64-pc-windows-gnu -- -D warnings
+        run: cargo clippy --locked --all-targets --target x86_64-pc-windows-gnu -- -D warnings

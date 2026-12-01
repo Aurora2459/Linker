@@ -115,11 +115,7 @@ impl ProjectRoot {
                     }
                     return Ok(real);
                 }
-                if must_exist {
-                    Ok(out)
-                } else {
-                    Ok(out)
-                }
+                Ok(out)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if must_exist {
