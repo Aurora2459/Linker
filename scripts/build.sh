@@ -12,9 +12,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE="${1:-release}"
 
-# 工具链固定在项目内，绝不写 C 盘
-# shellcheck source=/dev/null
-source "$ROOT/.toolchain/env.sh"
+# 本地把工具链固定在项目内（不写系统盘），CI 里用 runner 自带的工具链。
+# 因此 env.sh 存在才 source，不存在就沿用环境里的 cargo/rustc。
+if [ -f "$ROOT/.toolchain/env.sh" ]; then
+    # shellcheck source=/dev/null
+    source "$ROOT/.toolchain/env.sh"
+fi
 
 echo "==> 1/4 前端依赖"
 cd "$ROOT/webui"
@@ -47,10 +50,12 @@ fi
 
 echo
 echo "构建完成。"
+# CARGO_TARGET_DIR 只在本地 env.sh 里设置；CI 用 cargo 默认的 backend/target。
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/backend/target}"
 if [ "$PROFILE" = "release" ]; then
-    BIN="$CARGO_TARGET_DIR/release/linker.exe"
+    BIN="$TARGET_DIR/release/linker.exe"
 else
-    BIN="$CARGO_TARGET_DIR/debug/linker.exe"
+    BIN="$TARGET_DIR/debug/linker.exe"
 fi
 ls -lh "$BIN"
 echo "运行：$BIN"

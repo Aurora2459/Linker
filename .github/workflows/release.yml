@@ -1,0 +1,136 @@
+# 发布：推送 v* tag 时构建 Windows 产物并挂到 GitHub Release。
+#
+# 与 ci.yml 相同的两条硬约束：
+#   1. 必须 windows-latest（eframe/trash/rfd + #[cfg(windows)]，且 rsqlite bundled 需要 gcc）
+#   2. 必须先构建前端，rust-embed 在「编译期」嵌入 ../webui/dist
+#
+# 这里不用第三方「上传 Rust 二进制」的封装 Action，而是显式写出
+# 前端构建 → cargo build → 打包 → 上传四步：链路可见，出问题能定位到具体环节。
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（需已存在）'
+        required: true
+
+permissions:
+  contents: write        # 创建 Release 与上传附件所需
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: 构建并发布
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 准备 MinGW 工具链
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+          path-type: inherit
+
+      - name: 安装 Rust（host = x86_64-pc-windows-gnu）
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: 缓存 Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: 前端依赖
+        working-directory: webui
+        run: npm ci
+
+      - name: 前端类型检查
+        working-directory: webui
+        run: npx vue-tsc --noEmit
+
+      - name: 前端构建
+        working-directory: webui
+        run: npm run build
+
+      - name: 断言前端产物完整
+        working-directory: webui
+        shell: bash
+        run: |
+          test -f dist/index.html || { echo "::error::dist/index.html 未生成"; exit 1; }
+          test -d dist/assets   || { echo "::error::dist/assets 缺失"; exit 1; }
+
+      - name: 构建 release
+        working-directory: backend
+        run: cargo build --release --locked --target x86_64-pc-windows-gnu
+
+      - name: 校验产物存在
+        shell: bash
+        run: |
+          BIN="backend/target/x86_64-pc-windows-gnu/release/linker.exe"
+          test -f "$BIN" || { echo "::error::未生成 $BIN"; exit 1; }
+          ls -lh "$BIN"
+          echo "SIZE=$(stat -c%s "$BIN" 2>/dev/null || wc -c < "$BIN")" >> "$GITHUB_ENV"
+          echo "SHA256=$(sha256sum "$BIN" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: 打包
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          OUT="linker-$TAG-windows-x86_64"
+          mkdir -p "$OUT"
+          cp "backend/target/x86_64-pc-windows-gnu/release/linker.exe" "$OUT/"
+          cp LICENSE "$OUT/"
+
+          # 用 printf 逐行生成，避免 heredoc 把 YAML 缩进带进文件内容。
+          {
+            printf '# Release %s\n\n' "$TAG"
+            printf '| 项 | 值 |\n|---|---|\n'
+            printf '| 版本 | `%s` |\n' "$TAG"
+            printf '| 渠道 | GitHub Actions 自动构建 |\n'
+            printf '| 产物 | `linker.exe`（%s 字节） |\n' "$SIZE"
+            printf '| SHA-256 | `%s` |\n' "$SHA256"
+            printf '| 目标平台 | Windows x86_64（`x86_64-pc-windows-gnu`） |\n'
+            printf '| 构建环境 | `windows-latest` + MSYS2 UCRT64 |\n\n'
+            printf '## 运行\n\n'
+            printf '解压后双击 `linker.exe`。日志与最近项目写在 exe 同目录的 `data/`。\n'
+            printf '设 `LINKER_APPDATA` 可改数据位置。关闭控制窗口 = 完全退出。\n\n'
+            printf '## 已知限制\n\n'
+            printf '见仓库 `docs/PROGRESS.md` 的「已知限制」与「未验证」两节。\n'
+          } > "$OUT/BUILD-INFO.md"
+
+          # 系统自带 bsdtar（Windows 10+），不依赖 7z 是否在 PATH 上。
+          tar -a -c -f "$OUT.zip" "$OUT"
+          ls -lh "$OUT.zip"
+
+      - name: 创建 Release 并上传
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: linker-*.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: true          # alpha 版本一律标为预发布
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
