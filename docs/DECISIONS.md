@@ -34,6 +34,7 @@
 | D22 | 2026-11-25 | 工程定案 | **重扫同时重建工作文件正文引用索引**（`project/mod.rs` `reindex_working_inline_refs`）。依据 BEHAVIOR §4「工作 Markdown 的引用随保存或外部重扫同步」。`index_inline_refs` 是幂等全量替换，重复调用安全；读取失败（非 UTF-8）时清空旧索引，避免残留已删引用。 |
 | D23 | 2026-11-25 | 工程定案 | **便携式数据目录**：`LINKER_APPDATA` 优先，否则取 exe 同目录 `data/`。理由：本机 C 盘紧张，且「即开即用」要求不把状态散落到系统目录。日志与最近项目都在此目录内。 |
 | D24 | 2026-11-25 | 已知偏差（记录在案） | `/api/relation/for` 实现要求 `assetId` **必填**，`versionId` 仅用于收窄到具体版本；而 `docs/API.md` §6 原文写作「`assetId=&versionId=`」两参数均可选。前端调用点与**实现**一致，故未改动行为。若要支持「仅凭 versionId 反查」，需同时改 `repo.rs` 查询与文档——留待有真实需求时再做。 |
+| D25 | 2026-12-04 | 用户确认的 Linux P2 方案 | Linux 无头端复用现有 Rust/Vue/SQLite 核心，启动时授权单项目；显式远程模式采用用户提供的 PEM 证书 + rustls HTTPS、单用户 Argon2id 密码和内存会话，不做证书管理、多用户或远程任意路径授权。应用保持前台单进程，由外部 systemd 托管后台与重启；不自动安装系统服务。详见 `docs/LINUX_HEADLESS.md`，尚未实施或验证，不改变 Windows MVP/P1-01 优先级。 |
 
 ## 待完成（不是要求设计者再次提供答案）
 

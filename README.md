@@ -90,8 +90,10 @@ webui/            Vue 3 前端
 docs/             设计与格式文档
 scripts/          构建与发布脚本
 releases/         归档的构建产物（exe 不纳入版本库，仅保留构建记录）
-.poc/             Stage 0 技术验证代码，独立于主程序构建
 ```
+
+Stage 0 的技术验证代码（`.poc/`）已由后端实现取代，不再纳入版本库；
+相关结论记录在 `docs/ARCHITECTURE.md` 与 `docs/DECISIONS.md`。
 
 ## 数据放在哪里
 

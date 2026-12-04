@@ -120,6 +120,28 @@ impl Harness {
     }
 }
 
+/// 删除 `.tmp/` 中早于 10 分钟的旧测试目录。
+///
+/// 测试断言失败会 panic 并跳过收尾代码，遗留目录会一直堆积；每次建新目录前顺手
+/// 清掉陈旧的即可收敛。并行测试的目录 mtime 是新的，不会被误删。
+fn prune_stale_tmp(base: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    for entry in entries.flatten() {
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| now.duration_since(t).ok())
+            .is_some_and(|age| age.as_secs() > 600);
+        if stale {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 /// 在项目内的 `.tmp/` 下建一个临时目录。
 ///
 /// 显式避开 `%TEMP%`：本机 C 盘空间紧张，所有临时数据都必须留在 D 盘项目目录内。
@@ -129,6 +151,7 @@ fn tmp_under_project(prefix: &str) -> std::path::PathBuf {
         .expect("crate 应有父目录")
         .join(".tmp");
     std::fs::create_dir_all(&base).expect("无法创建 .tmp");
+    prune_stale_tmp(&base);
     let dir = base.join(format!(
         "{prefix}-{}-{}",
         std::process::id(),
